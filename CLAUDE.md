@@ -820,7 +820,7 @@ na karcie, RTX 5070 Ti):
   plików, nic wrażliwego). Nie był puszczony do końca, bo `/opt/ai-hub` wymaga
   jednorazowego `sudo mkdir` — na tym serwerze nie ma sudo bez hasła.
 - **Gitea Actions** — workflow napisany i wysłany, Actions dla repo włączone,
-  **runner ISTNIEJE i działa** (`oftionn-runner`, zarejestrowany 23.09.2026,
+  **runner ISTNIEJE i działa** (`act-runner`, zarejestrowany 23.09.2026,
   60 zadań dziennie dla czterech innych repozytoriów). Stoi na maszynie
   deweloperskiej, która widzi i Giteę, i serwer docelowy przez Tailscale -
   więc stara obawa „runner nie może stać na serwerze" już nie obowiązuje.
