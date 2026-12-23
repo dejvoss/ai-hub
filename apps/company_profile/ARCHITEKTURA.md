@@ -125,7 +125,7 @@ artefakt bywający treścią i plikiem naraz to w hubie rzecz normalna.
 
 ## Czy winna bywa sama strona? Czasem — ale mierzalnie
 
-`goldenframe.pl`, zmierzone na pobranym markdownie:
+`example.com`, zmierzone na pobranym markdownie:
 
 | | |
 |---|---|
