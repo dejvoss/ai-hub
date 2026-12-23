@@ -714,8 +714,8 @@ def main() -> int:
 
     slowa = {"golden", "frame", "media"}
     check("trafienie z domeny firmy przechodzi",
-          _pasuje(_Traf("cokolwiek", "https://goldenframe.pl/o-nas", "tekst"),
-                  slowa, "goldenframe.pl"))
+          _pasuje(_Traf("cokolwiek", "https://goldenframe.example/o-nas", "tekst"),
+                  slowa, "goldenframe.example"))
     check("trafienie z pełną nazwą przechodzi",
           _pasuje(_Traf("Golden Frame Media - opinie", "https://katalog.pl/x", "firma"),
                   slowa, ""))

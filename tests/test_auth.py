@@ -214,7 +214,7 @@ def main() -> int:
     # Linki z config.yaml są domyślnie `visible: admin` - to prywatna
     # infrastruktura instancji, nie część oferty.
     check("ale NIE widzi linków do usług wewnętrznych",
-          "oftionn.com" not in r.text and "nextcloud" not in r.text.lower())
+          "n8n.example.com" not in r.text and "nextcloud" not in r.text.lower())
 
     # Kliknięcie kafelka ma prowadzić do logowania i wracać tam, gdzie kliknął.
     r = anonim.get("/apps/yt-seo", headers=HTML, follow_redirects=False)
