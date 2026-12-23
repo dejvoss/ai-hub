@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Wyniki — AI Hub{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div class="page-label">Historia</div>
+    <h1 class="page-title">Wyniki</h1>
+    <p class="page-sub">Wszystko, co wyprodukowały Twoje apki. Każdy wpis można podać dalej.</p>
+</div>
+
+{% if items %}
+<div class="panel">
+    <table>
+        <tr><th>Tytuł</th><th>Typ</th><th>Apka</th><th>Kiedy</th></tr>
+        {% for a in items %}
+        <tr>
+            <td><a href="/artifacts/{{ a.id }}">{{ a.title or "(bez tytułu)" }}</a></td>
+            <td><span class="badge type">{{ a.type }}</span></td>
+            <td class="mono">{{ a.app_slug }}</td>
+            <td class="mono">{{ a.created_at.strftime("%d.%m.%Y %H:%M") }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% else %}
+<div class="empty-state">No results yet.</div>
+{% endif %}
+
+{% endblock %}

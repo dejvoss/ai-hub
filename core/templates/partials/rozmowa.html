@@ -1,0 +1,40 @@
+{# Cała rozmowa w jednym fragmencie: HTMX podmienia go po każdej turze.
+   Prościej niż doklejanie pojedynczych wypowiedzi - jedna prawda o stanie
+   rozmowy zamiast dwóch, które mogą się rozjechać. #}
+<div id="rozmowa" class="panel" data-sesja="{{ sesja.status }}">
+
+    {% for w in sesja.transcript %}
+    <div class="row" style="align-items:flex-start; margin-bottom:14px">
+        <span class="badge type" style="min-width:64px">{{ "Ty" if w.kto == "user" else "agent" }}</span>
+        <div style="white-space:pre-wrap">{{ w.tekst }}</div>
+    </div>
+    {% endfor %}
+
+    {% if blad %}<div class="note err" style="margin:12px 0">{{ blad }}</div>{% endif %}
+
+    {% if sesja.status == "active" %}
+    <form hx-post="/sesje/{{ sesja.id }}/krok" hx-target="#rozmowa" hx-swap="outerHTML"
+          hx-disabled-elt="find button" style="margin-top:20px">
+        <label for="wejscie">Twoja odpowiedź</label>
+        <textarea id="wejscie" name="wejscie" rows="3" autofocus></textarea>
+        <div class="row" style="margin-top:12px">
+            <button type="submit">Wyślij →</button>
+            <button type="submit" class="btn ghost"
+                    hx-post="/sesje/{{ sesja.id }}/koniec" hx-target="#rozmowa" hx-swap="outerHTML">
+                Zakończ i zapisz wynik
+            </button>
+            <span class="hint" style="margin-left:auto">tura {{ sesja.turns }} z {{ maks_tur }}</span>
+        </div>
+    </form>
+    {% else %}
+    <div class="note" style="margin-top:16px">Rozmowa zamknięta.</div>
+    {% endif %}
+
+    {% if artifact %}
+    <div class="row" style="margin-top:20px">
+        <strong>{{ artifact.title }}</strong>
+        <span class="badge type">{{ artifact.type }}</span>
+        <a class="btn" style="margin-left:auto" href="/artifacts/{{ artifact.id }}">Otwórz wynik</a>
+    </div>
+    {% endif %}
+</div>

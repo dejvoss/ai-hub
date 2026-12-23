@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Admin — AI Hub{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div class="page-label">Zarządzanie</div>
+    <h1 class="page-title">Dostępy i limity</h1>
+    <p class="page-sub">Tu decydujesz, kto widzi którą apkę. Bez wpisu apka dla użytkownika nie istnieje.</p>
+</div>
+
+<div class="panel">
+    <form method="post" action="/admin/grant">
+        <div class="row" style="align-items:flex-end;gap:16px">
+            <div style="flex:1;min-width:220px">
+                <label for="email">Adres e-mail</label>
+                <input type="email" id="email" name="email" required placeholder="klient@firma.pl">
+            </div>
+            <div style="min-width:180px">
+                <label for="app_slug">Apka</label>
+                <select id="app_slug" name="app_slug">
+                    {% for s in specs %}<option value="{{ s.slug }}">{{ s.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div style="width:110px">
+                <label for="quota">Limit</label>
+                <input type="text" id="quota" name="quota" value="5">
+            </div>
+            <button type="submit">Nadaj</button>
+        </div>
+    </form>
+</div>
+
+<div class="panel" style="margin-top:16px">
+    {# Pre-utworzenie konta ma sens, gdy admin chce dać komuś dostęp PRZED
+       jego pierwszym zalogowaniem przez Pocket ID. Bez tego tworzenie usera
+       jest „kurą na jajku": bez entitlementów user widzi pusty pulpit,
+       a entitlement nadaje się tylko istniejącemu wierszowi. Pocket ID
+       dopnie `sub` do istniejącego maila przy pierwszym callbacku. #}
+    <form method="post" action="/admin/zapros">
+        <div class="row" style="align-items:flex-end;gap:16px">
+            <div style="flex:1;min-width:220px">
+                <label for="zaproszony_email">Zaproś konto po mailu (bez logowania)</label>
+                <input type="email" id="zaproszony_email" name="email" required placeholder="nowy@firma.pl">
+            </div>
+            <button type="submit">Utwórz pusty wiersz →</button>
+            <span class="hint">potem nadaj apki w formularzu powyżej</span>
+        </div>
+    </form>
+</div>
+
+<div class="row" style="margin-bottom:24px">
+    <a class="btn ghost" href="/admin/logs">Logi →</a>
+    <a class="btn ghost" href="/admin/leaderboard">Leaderboard →</a>
+    <span class="hint">tracebacki i ruch na zewnątrz; oraz który model faktycznie radzi sobie z zadaniem</span>
+</div>
+
+<div class="section-label">Źródła wyszukiwania</div>
+<div class="panel">
+    {# Katalog idzie za HUB_DATA_DIR, nie za profilem. Kontener trzyma go
+       w wolumenie, ./start.sh w ./data — na jednej maszynie bywają więc dwa
+       komplety i wygląda to, jakby hub gubił źródła przy zmianie profilu. #}
+    <p class="mono" style="margin-top:0">
+        Katalog tej instancji: <code>{{ plik_zrodel }}</code><br>
+        Idzie za <code>HUB_DATA_DIR</code>, nie za profilem — inny katalog danych
+        to inny zestaw źródeł.
+    </p>
+    {# Katalog steruje każdym wyszukiwaniem w hubie, więc to jest konfiguracja
+       instancji, nie prywatna notatka - stąd panel admina, a nie apka. #}
+    <table>
+        <thead><tr><th>Nazwa</th><th>Etykieta</th><th>Domeny</th><th>Skąd</th><th></th></tr></thead>
+        <tbody>
+        {% for nazwa, z in zrodla.items() %}
+        <tr>
+            <td class="mono">{{ nazwa }}</td>
+            <td>{{ z.etykieta or nazwa }}</td>
+            <td class="mono">{{ z.domeny|join(", ") }}</td>
+            <td>
+                {% if nazwa in z_configu %}
+                <span class="badge">config.yaml</span>
+                {% elif nazwa in wbudowane %}
+                <span class="badge">wbudowane</span>
+                {% else %}
+                <span class="badge type">{{ z.dodane_przez or "dopisane" }}</span>
+                {% endif %}
+            </td>
+            <td>
+                {# Wbudowanego nie da się skasować - wróciłby przy następnym
+                   starcie i wyglądałoby to na usterkę, a nie na decyzję. #}
+                {% if nazwa not in wbudowane %}
+                <form method="post" action="/admin/zrodla/usun" style="margin:0">
+                    <input type="hidden" name="nazwa" value="{{ nazwa }}">
+                    <button type="submit" class="btn ghost">Usuń</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if do_configu %}
+<div class="panel" style="margin-top:16px">
+    {# Pamięć instancji siedzi w data/, a data/ nie jedzie na serwer — więc
+       źródło znalezione lokalnie zostaje lokalnie. Przeniesienie do repo
+       to jedno kopiuj-wklej. #}
+    <p class="mono">
+        Zestawy dopisane przez agenta żyją tylko na tej maszynie —
+        <code>data/</code> jest wyłączone z wdrożenia. Żeby pojechały na serwer,
+        wklej to do <code>config.yaml</code>:
+    </p>
+    <pre class="output">{{ do_configu }}</pre>
+</div>
+{% endif %}
+
+<div class="panel" style="margin-top:16px">
+    <form method="post" action="/admin/zrodla/dodaj">
+        <div class="row">
+            <div style="flex:1">
+                <label for="z_nazwa">Nazwa techniczna</label>
+                <input type="text" id="z_nazwa" name="nazwa" required
+                       placeholder="likwidacje-firm" pattern="[a-z0-9][a-z0-9-]{1,31}">
+            </div>
+            <div style="flex:1">
+                <label for="z_etykieta">Etykieta w formularzu</label>
+                <input type="text" id="z_etykieta" name="etykieta"
+                       placeholder="likwidacje firm">
+            </div>
+        </div>
+        <label for="z_opis">Kiedy po to sięgać (trafia do instrukcji agenta)</label>
+        <input type="text" id="z_opis" name="opis"
+               placeholder="aukcje i ogłoszenia z likwidacji majątku firm">
+        <label for="z_domeny">Domeny — po przecinku albo w nowych liniach</label>
+        <textarea id="z_domeny" name="domeny" rows="3" required
+                  placeholder="syndyk.gov.pl, allegro.pl"></textarea>
+        <div class="row" style="margin-top:16px">
+            <button type="submit">Dodaj źródło →</button>
+            <span class="hint">
+                dopisanie do istniejącej nazwy POSZERZA ją o nowe domeny, nie podmienia
+            </span>
+        </div>
+    </form>
+</div>
+
+<div class="section-label">Użytkownicy</div>
+<div class="panel">
+    <table>
+        <tr>
+            <th>E-mail</th>
+            {% for s in specs %}<th>{{ s.name }}</th>{% endfor %}
+        </tr>
+        {% for u in users %}
+        <tr>
+            <td>
+                {{ u.email }}
+                {% if u.is_admin %}<span class="badge">admin</span>{% endif %}
+            </td>
+            {% for s in specs %}
+            {% set e = get_entitlement(db, u, s.slug) %}
+            <td class="mono">
+                {% if e %}
+                    {{ e.quota_used }} / {{ e.quota_total }}
+                    {# Dwa przyciski przy KAŻDYM entitlemencie, bo odbieranie
+                       dostępu i zerowanie licznika są teraz podstawowymi
+                       operacjami - brak obu był na szczycie TODO. #}
+                    <form method="post" action="/admin/reset" style="display:inline;margin:0">
+                        <input type="hidden" name="email" value="{{ u.email }}">
+                        <input type="hidden" name="app_slug" value="{{ s.slug }}">
+                        <button type="submit" class="btn ghost" title="Wyzeruj licznik użyć">↺</button>
+                    </form>
+                    <form method="post" action="/admin/revoke" style="display:inline;margin:0"
+                          onsubmit="return confirm('Odebrać dostęp {{ u.email }} do {{ s.name }}?');">
+                        <input type="hidden" name="email" value="{{ u.email }}">
+                        <input type="hidden" name="app_slug" value="{{ s.slug }}">
+                        <button type="submit" class="btn ghost" title="Odbierz dostęp">✕</button>
+                    </form>
+                {% else %}—{% endif %}
+            </td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+{% endblock %}

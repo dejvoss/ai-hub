@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-head">
+    <div class="page-label">AI Hub</div>
+    <h1 class="page-title">Narzędzia</h1>
+    <p class="page-sub">Serwisy AI dostosowane do Twoich potrzeb</p>
+</div>
+
+{% if tiles or links %}
+<div class="services-grid">
+
+    {# apki huba - mają limity, bo to hub je uruchamia #}
+    {% for t in tiles %}
+    {% set ent = t.ent %}
+    {% set out = ent and ent.remaining == 0 %}
+    <a href="/apps/{{ t.spec.slug }}" class="service-card {% if out %}depleted{% endif %}">
+        <div class="service-head">
+            <span class="service-index">{{ "%02d"|format(loop.index) }}</span>
+            <span class="service-tag">{{ t.spec.tag }}</span>
+        </div>
+        <h3>{{ t.spec.name }}</h3>
+        <p>{{ t.spec.description }}</p>
+
+        {% if ent %}
+        {% set pct = (ent.quota_used / ent.quota_total * 100) if ent.quota_total else 0 %}
+        <div class="meter">
+            <div class="bar">
+                <div class="fill {% if ent.remaining == 0 %}out{% elif ent.remaining <= 1 %}low{% endif %}"
+                     style="width: {{ pct }}%"></div>
+            </div>
+            <div class="label">
+                {% if ent.remaining > 0 %}{{ ent.remaining }} z {{ ent.quota_total }} pozostało
+                {% else %}limit wyczerpany{% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="service-arrow">Otwórz <span aria-hidden="true">→</span></div>
+        {% endif %}
+    </a>
+    {% endfor %}
+
+    {# usługi zewnętrzne - zwykłe linki z config.yaml #}
+    {% for link in links %}
+    <a href="{{ link.url }}" class="service-card" target="_blank" rel="noopener">
+        <div class="service-head">
+            <span class="service-index">{{ "%02d"|format(tiles|length + loop.index) }}</span>
+            <span class="service-tag ext">{{ link.tag }}</span>
+        </div>
+        <h3>{{ link.name }}</h3>
+        <p>{{ link.desc }}</p>
+        <div class="service-arrow">Otwórz <span aria-hidden="true">↗</span></div>
+    </a>
+    {% endfor %}
+
+</div>
+{% else %}
+{# Pusty pulpit ma dwie zupełnie różne przyczyny i użytkownik musi wiedzieć,
+   która go dotyczy. W chmurze dostęp nadaje administrator świadomie, więc nowy
+   klient po zalogowaniu przez Cloudflare Access widzi to miejsce puste - i bez
+   tego komunikatu nie miałby pojęcia, czy coś się zepsuło, czy tak ma być. #}
+<div class="empty-state">
+    {% if user %}
+    Nie masz jeszcze dostępu do żadnego narzędzia.<br>
+    Poproś administratora o nadanie dostępu — Twój adres to <strong>{{ user.email }}</strong>.
+    {% else %}
+    Brak narzędzi do pokazania.
+    {% endif %}
+</div>
+{% endif %}
+
+{% if recent %}
+<div class="section-label">Ostatnie wyniki</div>
+<div class="panel">
+    <table>
+        <tr><th>Tytuł</th><th>Typ</th><th>Apka</th><th>Kiedy</th></tr>
+        {% for a in recent %}
+        <tr>
+            <td><a href="/artifacts/{{ a.id }}">{{ a.title or "(bez tytułu)" }}</a></td>
+            <td><span class="badge type">{{ a.type }}</span></td>
+            <td class="mono">{{ a.app_slug }}</td>
+            <td class="mono">{{ a.created_at.strftime("%d.%m %H:%M") }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+
+{% endblock %}

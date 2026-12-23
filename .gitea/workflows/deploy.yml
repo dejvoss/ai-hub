@@ -1,0 +1,84 @@
+# Automatyczne wdrożenie po pushu na main.
+#
+# WYMAGA zarejestrowanego runnera (act_runner) — Gitea sama niczego nie wykona.
+# Runner musi widzieć DWIE rzeczy naraz: Gitea (żeby pobrać zadanie) i serwer
+# docelowy (żeby wysłać pliki). Serwer nie widzi Gitei, więc runner NIE MOŻE
+# stać na serwerze — instrukcja w README, sekcja „Automatyczne wdrożenie".
+#
+# Sekrety (Gitea → Settings → Actions → Secrets):
+#   VM_WEBAPPS   klucz prywatny SSH do serwera. Sekret NA POZIOMIE UŻYTKOWNIKA,
+#                wspólny z pozostałymi repozytoriami - nie zakładaj drugiego.
+#   DEPLOY_HOST  adres serwera.
+#
+# Adres jest sekretem, a użytkownik, port i katalog nie - bo TO REPO JEST
+# PUBLICZNE, a żelazna zasada projektu zabrania adresów serwerów w plikach
+# śledzonych przez gita. Reszta to nie adresy, więc stoi niżej jawnie i widać
+# z workflow, gdzie to w ogóle jedzie.
+
+name: Wdrożenie
+
+on:
+  push:
+    branches: [main]
+  # Ręczne uruchomienie z panelu Gitea, gdy trzeba powtórzyć wdrożenie
+  # bez zmiany w kodzie.
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_USER: deos
+      DEPLOY_PORT: '22'
+      DEPLOY_DIR: /srv/ai-hub
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Narzędzia
+        # `uv` to tu nie dekoracja: `scripts/_srodowisko.sh` wymusza teraz
+        # Pythona 3.13 (3.14 nie buduje pydantic-core i jiter ze źródła),
+        # a runner ubuntu-latest daje w apt-cie tylko 3.12. uv umie
+        # `python install` - ściąga oficjalną standalone-dystrybucję 3.13
+        # i tą samą drogą co host-dev tworzy venv.
+        #
+        # `python3-venv` z apta zostaje jako fallback, gdyby kiedyś uv
+        # padło na ściąganiu - _srodowisko.sh wtedy próbuje `python3.13`
+        # z PATH, więc i tak nic z apt-owego Pythona nie użyje. Trzymamy go
+        # jednak, bo rsync i ssh go nie potrzebują, a kilkadziesiąt MB zapasu
+        # jest tańsze niż powrót tu z gaśnicą.
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq rsync openssh-client curl ca-certificates python3 python3-venv
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Klucz SSH
+        env:
+          DEPLOY_KEY_PRIV: ${{ secrets.VM_WEBAPPS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          set -e
+          test -n "$DEPLOY_KEY_PRIV" || { echo "Brakuje sekretu VM_WEBAPPS" >&2; exit 1; }
+          test -n "$DEPLOY_HOST"     || { echo "Brakuje sekretu DEPLOY_HOST" >&2; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          # Sekret wklejony w panelu przychodzi czasem z CRLF - ssh odrzuca
+          # taki klucz komunikatem "error in libcrypto", który nie mówi nic
+          # o przyczynie. Usuwamy CR i sprawdzamy klucz OD RAZU, zamiast
+          # czekać na niezrozumiały błąd w połowie wdrożenia.
+          printf '%s\n' "$DEPLOY_KEY_PRIV" | tr -d '\r' > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          ssh-keygen -y -P '' -f ~/.ssh/deploy > /dev/null \
+            || { echo "VM_WEBAPPS nie jest poprawnym kluczem prywatnym" >&2; exit 1; }
+          echo "Klucz: $(ssh-keygen -lf ~/.ssh/deploy)"
+          ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Wdrożenie
+        env:
+          CI: "1"                       # deploy.sh nie pyta o potwierdzenie
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KEY: /root/.ssh/deploy
+        # DEPLOY_USER, DEPLOY_PORT i DEPLOY_DIR dziedziczą się z `env:` zadania.
+        # deploy.sh sam odpala sześć suit, sprawdza .env na serwerze, wysyła
+        # kod rsynciem, robi `down` i `up -d --build` z profilem cloud,
+        # a na końcu czeka, aż kontener zgłosi się jako zdrowy.
+        run: ./scripts/deploy.sh --yes

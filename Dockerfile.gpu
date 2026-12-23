@@ -1,0 +1,56 @@
+# Obraz dla profilu `local` na maszynie z kartą NVIDIA.
+#
+# Sens: faster-whisper na CPU transkrybuje wielokrotnie wolniej niż na GPU,
+# a to lokalna transkrypcja jest powodem, dla którego w ogóle istnieje tryb
+# prywatny. Zwykły Dockerfile (CPU) zostaje do wdrożenia w chmurze, gdzie
+# i tak liczy API providera.
+FROM nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04
+
+WORKDIR /app
+
+# Nie ciągniemy Pythona z apt. Ubuntu 24.04 daje natywnie 3.12, a my chcemy
+# 3.13 - takiego samego jak host-dev (scripts/_srodowisko.sh) i obraz CPU.
+# Deadsnakes PPA jest alternatywą, ale to dodatkowe źródło pakietów i kolejny
+# punkt awarii; uv zamiast tego umie `python install`: ściąga oficjalną
+# dystrybucję (python-build-standalone), kładzie do ~/.local/share/uv/python
+# i zarządza nią tak samo, jak na hoście.
+#
+# Tylko natywne biblioteki systemowe z apt-a. `ca-certificates` doszły,
+# bo bez nich uv nie zweryfikuje TLS-a przy pobieraniu Pythona i wywala się
+# na "unable to get local issuer certificate".
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg curl ca-certificates fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# Venv w /app/.venv zamiast --system. Base image CUDA nie ma w ogóle systemowego
+# Pythona (zrezygnowaliśmy z apt-owego 3.12), więc --system nie ma na co
+# działać. VIRTUAL_ENV + PATH sprawiają, że `uv pip` trafia do venva bez
+# aktywowania, a `python` i `uvicorn` w CMD działają bez zmian.
+RUN uv venv --python 3.13 /app/.venv
+ENV VIRTUAL_ENV=/app/.venv
+ENV PATH="/app/.venv/bin:$PATH"
+
+COPY requirements.txt .
+# faster-whisper jest w requirements zakomentowany (obraz CPU go nie potrzebuje),
+# tutaj instalujemy go zawsze - to cały powód istnienia tego pliku.
+# faster-whisper 1.1.0 importuje `requests`, ale sam go NIE deklaruje - liczył na to,
+# że przyjdzie razem z huggingface_hub. W wersji 1.x hub porzucił requests na rzecz
+# httpx, więc zależność zniknęła po cichu i biblioteka wywala się dopiero przy
+# pierwszej transkrypcji. Dlatego instalujemy go jawnie.
+RUN uv pip install --no-cache -r requirements.txt \
+ && uv pip install --no-cache faster-whisper==1.1.0 requests
+
+COPY . .
+
+ENV HUB_DATA_DIR=/data
+ENV HUB_PORT=8000
+VOLUME ["/data"]
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD curl -fsS "http://localhost:${HUB_PORT}/healthz" || exit 1
+
+CMD ["sh", "-c", "python -m uvicorn main:app --host 0.0.0.0 --port ${HUB_PORT}"]

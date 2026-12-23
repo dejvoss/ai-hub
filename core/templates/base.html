@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI Hub{% endblock %}</title>
+    <meta name="theme-color" content="#0a0a0a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <script>
+    // HTMX domyślnie podmienia WYŁĄCZNIE odpowiedzi 2xx. Hub renderował więc
+    // poprawny komunikat („Plik jest za duży", „Limit wyczerpany", „Brak
+    // dostępu"), odsyłał go z kodem 4xx - i przeglądarka go wyrzucała.
+    // Efekt: kliknięcie „Uruchom" nie robiło NIC, także po dwóch minutach
+    // wysyłania pliku z telefonu. Cztery ścieżki błędów w apkach były w ten
+    // sposób niewidzialne naraz.
+    document.body.addEventListener("htmx:beforeSwap", function (e) {
+        var kod = e.detail.xhr.status;
+        if (kod >= 400 && kod < 500) {
+            e.detail.shouldSwap = true;   // pokaż panel z komunikatem
+            e.detail.isError = false;     // to nie jest awaria, tylko odpowiedź
+        }
+    });
+    </script>
+</head>
+<body>
+
+<nav>
+    <div class="nav-inner">
+        <a href="/" class="logo">automation<span>/hub</span></a>
+        <div class="nav-links">
+            <a href="/" class="{% if active == 'apps' %}active{% endif %}">Narzędzia</a>
+            <a href="/artifacts" class="{% if active == 'artifacts' %}active{% endif %}">Wyniki</a>
+            {% if user and user.is_admin %}
+            <a href="/admin" class="{% if active == 'admin' %}active{% endif %}">Admin</a>
+            {% endif %}
+        </div>
+        <div class="nav-meta">
+            {% if service_count %}
+            <span class="services-count"><span class="dot"></span>{{ service_count }} services online</span>
+            {% endif %}
+            <span>{{ profile }}</span>
+            {% if user %}<a class="nav-user" href="/logout" title="Wyloguj">{{ user.email }}</a>{% endif %}
+        </div>
+    </div>
+</nav>
+
+<main>
+    {% block content %}{% endblock %}
+</main>
+
+<footer>
+    <div class="footer-inner">
+        <div class="footer-brand">AI<span>/Hub</span></div>
+        <div class="footer-meta">
+            {% if service_count %}{{ service_count }} services · {% endif %}profil {{ profile }}
+        </div>
+    </div>
+</footer>
+
+{% block skrypty %}{% endblock %}
+</body>
+</html>

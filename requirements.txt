@@ -1,0 +1,21 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+jinja2==3.1.5
+python-multipart==0.0.20
+itsdangerous==2.2.0
+sqlalchemy==2.0.36
+# używany wprost przez core/providers/structured.py, nie tylko przez FastAPI
+pydantic==2.10.4
+httpx==0.28.1
+pyjwt[crypto]==2.10.1
+pyyaml==6.0.2
+# składanie stron kolorowanki w PDF (apps/color_book)
+# 11.3.0 ma gotowe koła dla Pythona 3.14; 11.1.0 wymagało kompilacji ze źródła
+# i libjpeg-dev, co wywalało testy na świeżej maszynie.
+pillow==11.3.0
+
+# Profil "local" - odkomentuj, gdy chcesz prawdziwą transkrypcję na swoim sprzęcie:
+# faster-whisper==1.1.0
+
+# Gradio - tylko jeśli któraś apka montuje własny interfejs (patrz README):
+# gradio==5.9.1

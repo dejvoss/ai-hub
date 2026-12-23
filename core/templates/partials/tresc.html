@@ -1,0 +1,31 @@
+{# Treść wyniku, w jednym z dwóch widoków. Ten sam fragment obsługuje ekran
+   tuż po uruchomieniu i stronę artefaktu w historii - inaczej przełącznik
+   trzeba by pisać dwa razy i dwa razy poprawiać.
+
+   Przełącznik pokazujemy tylko dla typu "text", bo tylko tam treść jest
+   markdownem. Napisy .srt czy lista scen renderowane "czytelnie" straciłyby
+   to, co w nich najważniejsze - dokładny układ linii. #}
+
+<div id="tresc-{{ art.id }}">
+
+{% if art.type == "text" %}
+<div class="row" style="margin:16px 0 0">
+    <button type="button" class="btn {% if widok != 'tekst' %}{% else %}ghost{% endif %}"
+            hx-get="/artifacts/{{ art.id }}/tresc?widok=html"
+            hx-target="#tresc-{{ art.id }}" hx-swap="outerHTML">Czytelnie</button>
+    <button type="button" class="btn {% if widok == 'tekst' %}{% else %}ghost{% endif %}"
+            hx-get="/artifacts/{{ art.id }}/tresc?widok=tekst"
+            hx-target="#tresc-{{ art.id }}" hx-swap="outerHTML">Tekst źródłowy</button>
+    <span class="hint" style="margin-left:auto">
+        {% if widok == 'tekst' %}surowy markdown — do skopiowania{% else %}złożony do czytania{% endif %}
+    </span>
+</div>
+{% endif %}
+
+{% if art.type == "text" and widok != "tekst" %}
+<div class="rendered">{{ art.content|markdown }}</div>
+{% else %}
+<pre class="output">{{ art.content }}</pre>
+{% endif %}
+
+</div>

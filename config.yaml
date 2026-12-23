@@ -1,0 +1,208 @@
+# Profil decyduje, skąd biorą się modele. Apki o tym nie wiedzą.
+# Zmieniasz tutaj albo przez zmienną środowiskową HUB_PROFILE.
+profile: demo
+
+profiles:
+  # atrapy - żeby przeklikać cały przepływ bez Ollamy i bez klucza API
+  demo:
+    llm: echo
+    asr: dummy
+    images: dummy_images
+    search: dummy_search
+    # Wybór modelu w formularzu. Włączony tam, gdzie pracujesz i porównujesz
+    # modele; wyłączony w chmurze, gdzie apka ma być prosta dla użytkownika
+    # nietechnicznego i nie ma on powodu wiedzieć, co to gpt-4o-mini.
+    allow_model_choice: true
+  local:
+    llm: ollama
+    asr: whisper_local
+    # Modelu obrazowego nie da się postawić lokalnie tak jak Ollamy,
+    # więc profil roboczy sięga po to samo API co chmura.
+    images: aiml_images
+    # Wyszukiwarki nie da się postawić lokalnie, więc profil roboczy używa
+    # tego samego API co chmura.
+    search: tavily
+    allow_model_choice: true
+  cloud:
+    llm: openai
+    # Groq, nie OpenAI: ta instancja ma klucz do Groqa, a nie do OpenAI.
+    asr: groq_asr
+    images: aiml_images
+    search: tavily
+    # `admin` zamiast `false`: klient nie ma powodu wybierać modelu, ale ktoś,
+    # kto utrzymuje instancję, musi móc sprawdzić, czy słabszy wynik to wina
+    # promptu, czy modelu - bez przestawiania profilu dla wszystkich naraz.
+    # To samo słowo co przy linkach niżej (`visible: admin`).
+    allow_model_choice: admin
+
+# `model` to domyślny model providera. `models` to lista do wyboru
+# w formularzu, gdy profil na to pozwala. Ceny są za milion tokenów
+# (wejście / wyjście) i służą wyłącznie do pokazania, ile kosztuje próba -
+# hub niczego po nich nie wylicza.
+providers:
+  ollama:
+    base_url: http://localhost:11434
+    # Okno kontekstu. Ollama bez tego bierze 4096 i URYWA prompt po cichu.
+    # 16384 mieści ~45 tys. znaków materiału; kosztuje VRAM na cache KV,
+    # więc na mniejszej karcie zmniejsz.
+    num_ctx: 16384
+    # Ile sekund czekamy na odpowiedź. Duży model na długim prompcie (synteza
+    # asystenta badawczego po pięciu źródłach) potrafi przekroczyć te pięć
+    # minut - wtedy podnieś tutaj, nie w kodzie. Osobno stoi limit CAŁEGO
+    # zadania: MANIFEST["timeout"] apki albo HUB_JOB_TIMEOUT, domyślnie 900 s.
+    timeout: 300
+    # Bielik na domyślnego, bo wszystko, co te apki produkują, jest po polsku:
+    # tytuły na YouTube, napisy, opisy scen. Model uczony na polszczyźnie bije
+    # tu większy model uczony głównie po angielsku.
+    model: SpeakLeash/bielik-11b-v3.0-instruct:Q5_K_M
+    models:
+      - id: SpeakLeash/bielik-11b-v3.0-instruct:Q5_K_M
+        label: Bielik 11B (Q5) - polski, szybszy
+      - id: SpeakLeash/bielik-11b-v3.0-instruct:Q8_0
+        label: Bielik 11B (Q8) - polski, dokładniejszy, wolniejszy
+      - id: qwen2.5-coder:14b
+        label: Qwen 2.5 Coder 14B - najlepiej trzyma się formatu JSON
+      - id: gemma4:e4b
+        label: Gemma 4 e4b - lekki, do krótkich zadań
+      # phi4-mini-reasoning celowo POZA listą: rozpisuje tok rozumowania przed
+      # odpowiedzią, więc przy ctx.llm.structured() walidacja leci na kolejnych
+      # próbach i zadanie kończy się błędem. Dopisz go, jeśli dodasz apkę
+      # zwracającą czysty tekst - do JSON-a się nie nadaje.
+      # Modele lokalne nic nie kosztują - stąd brak cen.
+  openai:
+    model: gpt-4o-mini
+    # Provider mówi protokołem OpenAI, więc obsługuje też AI/ML API i Groka -
+    # podmieniasz te dwie linie, nie kod. Sprawdzone na AI/ML API: przechodzą
+    # i zwykłe odpowiedzi, i tryb JSON, którego wymaga ctx.llm.structured().
+    #
+    # Ustawione na AI/ML API, bo tym kluczem dysponuje ta instancja. Wracasz
+    # na OpenAI, kasując obie linie - wtedy hub czyta OPENAI_API_KEY.
+    # Ceny w katalogu niżej są cennikiem OpenAI i służą tylko za orientację;
+    # u pośrednika bywają inne.
+    base_url: https://api.aimlapi.com/v1
+    api_key_env: AIMLAPI_KEY
+    models:
+      - id: gpt-4o-mini
+        label: GPT-4o mini
+        price_in: 0.15
+        price_out: 0.60
+      - id: gpt-4o
+        label: GPT-4o
+        price_in: 2.50
+        price_out: 10.00
+      - id: gpt-4.1-mini
+        label: GPT-4.1 mini
+        price_in: 0.40
+        price_out: 1.60
+  whisper_local:
+    # `model`, nie `model_size` - tak jak u każdego innego providera. Inna nazwa
+    # klucza sprawiała, że hub nie znajdował domyślnego modelu i formularz
+    # zaznaczał pierwszą opcję z listy, czyli tiny.
+    model: base
+    # `auto` = karta, jeśli jest; procesor, jeśli nie. Na sztywno wpisane `cpu`
+    # oznaczało, że profil `local` liczył na procesorze także na maszynie
+    # z kartą - a lokalna transkrypcja na GPU jest właśnie powodem, dla którego
+    # ten profil istnieje. Wymuszasz przez HUB_WHISPER_DEVICE=cpu albo =cuda.
+    device: auto
+    # Rozmiary Whispera do wyboru w formularzu transkryptora. Nie kosztują nic
+    # (liczą się u Ciebie), ale różnią się czasem i jakością - stąd podpowiedzi
+    # w etykietach zamiast cen. Model pobiera się sam przy pierwszym użyciu.
+    models:
+      - id: tiny
+        label: tiny - najszybszy, do sprawdzenia czy działa
+      - id: base
+        label: base - szybki, wystarcza do czystego nagrania
+      - id: small
+        label: small - kompromis
+      - id: medium
+        label: medium - dokładny, wolniejszy
+      - id: large-v3
+        label: large-v3 - najdokładniejszy, wymaga GPU
+  openai_asr:
+    model: whisper-1
+    models:
+      - id: whisper-1
+        label: Whisper 1 (OpenAI)
+  # Groq serwuje Whispera protokołem OpenAI, więc obsługuje go ta sama klasa.
+  # Klucz z env: GROQ_API_KEY. Adres i domyślny model siedzą w kodzie providera,
+  # tutaj są tylko po to, żeby dało się je zmienić bez dotykania Pythona.
+  groq_asr:
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: whisper-large-v3-turbo
+    models:
+      - id: whisper-large-v3-turbo
+        label: Whisper large v3 turbo - szybki, wielojęzyczny
+      - id: whisper-large-v3
+        label: Whisper large v3 - dokładniejszy, wolniejszy
+      - id: distil-whisper-large-v3-en
+        label: Distil Whisper v3 - najszybszy, TYLKO angielski
+  # Generowanie obrazków z referencją: bohater ze zdjęcia wraca na każdej
+  # stronie kolorowanki. Klucz z env: AIMLAPI_KEY.
+  aiml_images:
+    base_url: https://ai.aimlapi.com/v1
+    model: google/gemini-3.1-flash-image-preview
+    api_key_env: AIMLAPI_KEY
+    aspect_ratio: "3:4"
+    resolution: 2K
+    # Im wyżej, tym wierniej model trzyma się referencji i stylu z promptu.
+    guidance_scale: 20
+    image_fidelity: 0.7
+
+  # Wyszukiwarka pisana pod agentów: zwraca od razu treść strony, więc jedno
+  # wywołanie zastępuje parę "wyszukiwarka + scraper". Klucz z env: TAVILY_API_KEY.
+  # Nie ma tu `models` - nie ma czego wybierać, więc formularz nie pokaże wyboru.
+  tavily:
+    base_url: https://api.tavily.com
+    api_key_env: TAVILY_API_KEY
+    # `basic` kosztuje połowę tego co `advanced` i daje fragmenty wystarczające
+    # do syntezy. Podnieś, jeśli odpowiedzi zaczną być powierzchowne.
+    search_depth: basic
+
+# Zaufane źródła asystenta badawczego - warstwa TRWAŁA, jadąca z repozytorium.
+#
+# Trzy warstwy, od najsłabszej: kod (hackernews, academic, python) -> ten plik
+# -> pamięć instancji w data/pamiec/. Ostatnia jest tam, gdzie agent dopisuje
+# to, co sam znajdzie - ale data/ jest wyłączone z wdrożenia, więc na serwer
+# nie jedzie. Źródło sprawdzone i warte utrwalenia przenosisz TUTAJ.
+#
+# Gotowca do wklejenia znajdziesz w panelu /admin, sekcja "Źródła wyszukiwania".
+# Wpisy z tego pliku są tylko do odczytu - kasuje się je stąd, nie z panelu.
+#
+# zrodla:
+#   likwidacje-it:
+#     etykieta: likwidacje sprzętu IT
+#     opis: aukcje i ogłoszenia sprzętu komputerowego z likwidacji firm
+#     domeny:
+#       - syndykaukcje.pl
+#       - megalicytacje.com
+#       - poleasingowe.pl
+
+# Ile prób dostaje nowy użytkownik na apkę, jeśli nie ustawisz inaczej.
+default_quota: 5
+
+# Usługi zewnętrzne - zwykłe linki, nie apki huba.
+# Nie mają limitów ani artefaktów, bo hub ich nie uruchamia. Dodanie kolejnej
+# to wpis tutaj, bez dotykania szablonu.
+#
+# visible:
+#   admin - tylko dla HUB_ADMIN_EMAILS (domyślnie; infrastruktura)
+#   all   - dla każdego zalogowanego
+links:
+  - name: n8n
+    url: https://n8n.oftionn.com
+    desc: Self-hosted workflow automation
+    tag: n8n
+    visible: admin
+
+  # - name: Nextcloud
+  #   url: https://cloud.example.com
+  #   desc: Pliki i dokumenty
+  #   tag: files
+  #   visible: admin
+  #
+  # - name: Immich
+  #   url: https://photos.example.com
+  #   desc: Biblioteka zdjęć
+  #   tag: photos
+  #   visible: admin

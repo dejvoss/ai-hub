@@ -1,0 +1,78 @@
+{# HTMX podmienia ten fragment co sekundę, dopóki zadanie trwa.
+   To jest odpowiednik paska postępu i strumieniowania z Gradio. #}
+
+{% if job.status in ("pending", "running") %}
+{# data-job to JAWNY sygnał "jeszcze trwa" - dla testów i dla kogokolwiek,
+   kto będzie ten ekran automatyzował. Wcześniej rozpoznawało się to po braku
+   atrybutu hx-get, co przestało działać w chwili, gdy w gotowym wyniku pojawił
+   się pierwszy przycisk HTMX. Znacznik nazywa stan wprost, więc nie zepsuje
+   go żaden kolejny przycisk. #}
+<div class="panel" style="margin-top:20px" data-job="w-toku"
+     hx-get="/jobs/{{ job.id }}"
+     hx-trigger="load delay:1s"
+     hx-swap="outerHTML">
+
+    <div class="status">
+        <div class="spinner"></div>
+        <span>
+            {%- if job.status == "pending" -%}
+                W KOLEJCE{% if queued and queued > 1 %} · {{ queued }} ZADAŃ PRZED TOBĄ{% endif %}
+            {%- else -%}
+                {{ (job.step or "PRZETWARZAM")|upper }}
+            {%- endif -%}
+        </span>
+        {% if elapsed is not none %}<span style="margin-left:auto">{{ elapsed }}s</span>{% endif %}
+    </div>
+
+    {% if job.progress %}
+    <div class="meter" style="margin-top:14px">
+        <div class="bar"><div class="fill" style="width: {{ job.progress }}%"></div></div>
+        <div class="label">{{ job.progress }}%</div>
+    </div>
+    {% endif %}
+
+    {# tekst pojawiający się na żywo - to, co w Gradio dawał yield #}
+    {% if job.partial %}
+    <pre class="output" style="max-height:280px">{{ job.partial }}</pre>
+    {% endif %}
+</div>
+
+{% elif job.status == "error" %}
+<div class="panel" style="margin-top:20px">
+    <div class="note err">{{ job.error }}</div>
+    <p class="mono">Próba została zwrócona na Twój licznik.</p>
+    <div class="row" style="margin-top:16px">
+        <a class="btn ghost" href="/apps/{{ job.app_slug }}">Spróbuj ponownie</a>
+    </div>
+</div>
+
+{% else %}
+<div class="panel" style="margin-top:20px">
+    <div class="row">
+        <strong style="font-size:16px">{{ artifact.title if artifact else "Gotowe" }}</strong>
+        {% if artifact %}<span class="badge type">{{ artifact.type }}</span>{% endif %}
+        {% if elapsed is not none %}<span class="mono" style="margin-left:auto">{{ elapsed }}s</span>{% endif %}
+    </div>
+
+    {% if artifact and artifact.content %}
+    {# ten sam fragment co na stronie artefaktu - jeden przełącznik, jedno miejsce #}
+    {% with art = artifact %}{% include "partials/tresc.html" %}{% endwith %}
+    {% endif %}
+
+    {% if artifact %}
+    <div class="row" style="margin-top:20px">
+        <a class="btn ghost" href="/artifacts/{{ artifact.id }}">Otwórz wynik</a>
+        {% if artifact.path %}
+        <a class="btn" href="/artifacts/{{ artifact.id }}/download">Pobierz plik</a>
+        {% endif %}
+        {% for t in targets %}
+        {% if t.slug != artifact.app_slug %}
+        <a class="btn" href="/apps/{{ t.slug }}?from_artifact={{ artifact.id }}">
+            Wyślij do: {{ t.name }} →
+        </a>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endif %}

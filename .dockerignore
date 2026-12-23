@@ -1,0 +1,18 @@
+data/
+.venv/
+venv/
+__pycache__/
+*.pyc
+# Wszystkie pliki env - klucze nigdy nie mają trafić do obrazu.
+# Do kontenera podaje je compose przez env_file.
+.env
+.env.*
+# Adres serwera wdrożeniowego. Reguła wyżej go NIE obejmuje (nie nazywa się
+# `.env`), więc do 22.09.2026 jechał w obrazie razem z kodem - sprawdzone
+# `docker exec ... ls /app/scripts`.
+scripts/deploy.env
+.git/
+.ipynb_checkpoints/
+*.db
+# Notatniki i prototypy - kilkaset megabajtów, których hub nie uruchamia.
+nb/

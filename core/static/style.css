@@ -1,0 +1,545 @@
+/* Styl przeniesiony z obecnego huba: ciemny topbar i stopka, jasny środek,
+   Inter + JetBrains Mono. Design celowo jednolity (bez trybu ciemnego). */
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --bg: #ffffff;
+    --bg-soft: #f8fafc;
+    --bg-card: #ffffff;
+    --bg-card-hover: #fafbfc;
+    --text: #0f172a;
+    --text-secondary: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --dark: #0a0a0a;
+    --dark-text-secondary: #888;
+    --teal-light: #4A9BB5;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #dc2626;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); }
+
+/* ---------- DARK TOPBAR ---------- */
+nav {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    z-index: 100;
+    background: var(--dark);
+    border-bottom: 1px solid #1a1a1a;
+}
+
+.nav-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+}
+
+.logo {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--teal-light);
+    letter-spacing: -0.5px;
+}
+.logo:hover { color: var(--teal-light); }
+.logo span { color: var(--dark-text-secondary); font-weight: 400; }
+
+.nav-links { display: flex; gap: 20px; }
+.nav-links a {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dark-text-secondary);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    transition: color 0.15s;
+}
+.nav-links a:hover, .nav-links a.active { color: var(--teal-light); }
+
+.nav-meta {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dark-text-secondary);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.nav-meta .dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    background: var(--ok);
+    border-radius: 50%;
+    margin-right: 8px;
+    vertical-align: middle;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+}
+
+.nav-user { color: #666; text-transform: none; letter-spacing: 0.5px; }
+
+/* ---------- MAIN ---------- */
+main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 48px 24px 64px;
+    width: 100%;
+    flex: 1;
+}
+
+.page-head { margin-bottom: 36px; }
+
+.page-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
+h1.page-title {
+    font-size: clamp(26px, 3.6vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+}
+
+.page-sub { color: var(--text-secondary); font-size: 15px; max-width: 580px; }
+
+.section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin: 44px 0 16px;
+}
+
+/* ---------- KAFELKI ---------- */
+.services-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.service-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    transition: all 0.2s ease;
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    min-height: 180px;
+}
+
+.service-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.12);
+    color: inherit;
+}
+
+.service-card.depleted { opacity: 0.55; }
+.service-card.depleted:hover { transform: none; box-shadow: none; }
+
+.service-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.service-index {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 1.5px;
+}
+
+/* Ikona apki na witrynie. Bierze się z `icon` w MANIFEST - dziś to emoji,
+   bo tyle mamy; podmiana na własne znaki graficzne to jedno pole w manifeście
+   i żadnej zmiany w szablonie. Na pulpicie zamiast niej jest numer kafelka,
+   bo tam człowiek już wie, co to za narzędzie, i szuka limitu, nie ikony. */
+.service-icon {
+    font-size: 30px;
+    line-height: 1;
+    /* Emoji ma własną szerokość w różnych systemach - stała wysokość trzyma
+       rząd kafelków równo niezależnie od tego, co wyrenderuje przeglądarka. */
+    height: 34px;
+    display: flex;
+    align-items: center;
+}
+
+.service-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    padding: 3px 8px;
+    border-radius: 999px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 500;
+}
+.service-tag.ext { color: #475569; background: #f1f5f9; border-color: #e2e8f0; }
+
+.service-card h3 {
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    letter-spacing: -0.2px;
+}
+
+.service-card p {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.55;
+    flex-grow: 1;
+}
+
+.service-arrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    margin-top: 18px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    letter-spacing: 0.5px;
+    transition: gap 0.2s;
+}
+.service-card:hover .service-arrow { gap: 12px; }
+
+/* pasek limitu wewnątrz kafelka */
+.meter { margin-top: 16px; }
+.meter .bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.meter .fill { height: 100%; background: var(--accent); transition: width 0.3s; }
+.meter .fill.low { background: var(--warn); }
+.meter .fill.out { background: var(--err); }
+.meter .label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 8px;
+}
+
+.empty-state {
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-family: var(--mono);
+    font-size: 13px;
+}
+
+/* ---------- PANELE I FORMULARZE ---------- */
+.panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+}
+
+.panel + .panel { margin-top: 16px; }
+
+label {
+    display: block;
+    margin: 20px 0 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+}
+label:first-child { margin-top: 0; }
+
+input[type=text], input[type=email], select, textarea {
+    width: 100%;
+    padding: 11px 13px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+textarea { resize: vertical; min-height: 110px; line-height: 1.6; }
+
+input[type=file] {
+    width: 100%;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    padding: 12px;
+    background: var(--bg-soft);
+    border: 1px dashed var(--border-strong);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+/* Atrybut `hidden` przegrywał z regułą niżej: `display: inline-flex` na
+   przycisku nadpisuje `display: none` z przeglądarki, więc <button hidden>
+   i tak się rysował. Widać to było na panelu nagrywania - „Zatrzymaj" świecił
+   na niebiesko przez cały czas, choć nic się nie nagrywało. */
+[hidden] { display: none !important; }
+
+button, .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+    padding: 11px 20px;
+    background: var(--accent);
+    color: #fff;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+button:hover, .btn:hover { background: var(--accent-hover); color: #fff; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn.ghost {
+    background: transparent;
+    color: var(--text);
+    border-color: var(--border-strong);
+}
+.btn.ghost:hover { background: var(--bg-soft); color: var(--text); }
+
+.hint {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+    margin-left: 14px;
+}
+
+/* ---------- KOMUNIKATY ---------- */
+.note {
+    padding: 14px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    margin: 16px 0;
+    border: 1px solid;
+}
+.note.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.note.info { background: var(--bg-soft); border-color: var(--border); color: var(--text-secondary); }
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+}
+
+.spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+pre.output {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 16px 0 0;
+    max-height: 460px;
+    overflow: auto;
+}
+
+/* ---------- TABELE ---------- */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+tr:last-child td { border-bottom: 0; }
+th {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-secondary);
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+td.mono, .mono { font-family: var(--mono); font-size: 12px; color: var(--text-secondary); }
+
+.badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+}
+.badge.type { color: var(--accent); background: #eff6ff; border-color: #dbeafe; }
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.row .btn, .row button { margin-top: 0; }
+
+.chain {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    letter-spacing: 0.3px;
+}
+
+/* ---------- DARK FOOTER ---------- */
+footer {
+    background: var(--dark);
+    border-top: 1px solid #1a1a1a;
+    width: 100%;
+}
+
+.footer-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.footer-brand {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--teal-light);
+    letter-spacing: -0.3px;
+}
+.footer-brand span { color: var(--dark-text-secondary); font-weight: 400; }
+
+.footer-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dark-text-secondary);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+/* ---------- LOGOWANIE ---------- */
+.login-wrap {
+    max-width: 420px;
+    margin: 12vh auto 0;
+    padding: 0 24px;
+}
+
+/* ---------- RESPONSIVE ---------- */
+@media (max-width: 900px) {
+    .services-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 640px) {
+    .services-grid { grid-template-columns: 1fr; }
+    .nav-inner { gap: 16px; padding: 0 20px; }
+    .nav-meta { font-size: 10px; }
+    .nav-meta .services-count { display: none; }
+    .nav-links { gap: 14px; }
+    main { padding: 32px 20px 48px; }
+    .panel { padding: 20px; }
+}
+
+/* ── Wynik złożony do czytania ─────────────────────────────────────────────
+   Markdown z apki zamieniony na HTML (core/markdown.py). Ten sam blok co
+   pre.output, tylko z typografią zamiast czcionki o stałej szerokości —
+   raport badawczy ma się czytać, a nie wyglądać jak zrzut z konsoli. */
+.rendered {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 22px 24px;
+    margin: 16px 0 0;
+    font-size: 14px;
+    line-height: 1.7;
+    max-height: 560px;
+    overflow: auto;
+}
+.rendered > *:first-child { margin-top: 0; }
+.rendered > *:last-child { margin-bottom: 0; }
+.rendered h2 { font-size: 17px; font-weight: 700; margin: 26px 0 10px; }
+.rendered h3 { font-size: 15px; font-weight: 600; margin: 22px 0 8px; }
+.rendered h4, .rendered h5 { font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
+.rendered p { margin: 0 0 12px; }
+.rendered ul, .rendered ol { margin: 0 0 14px; padding-left: 22px; }
+.rendered li { margin-bottom: 8px; }
+/* Wiersze pod punktem listy — u badacza adres i fragment pod tytułem źródła.
+   Mniejsze i wyszarzone, żeby tytuły dało się przebiec wzrokiem. */
+.rendered .ciag { color: var(--text-secondary); font-size: 13px; }
+.rendered code {
+    font-family: var(--mono); font-size: 12px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 5px;
+}
+.rendered a { color: var(--accent); word-break: break-word; }
+.rendered hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
+.rendered strong { font-weight: 600; }

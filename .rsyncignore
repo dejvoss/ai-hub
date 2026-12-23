@@ -1,0 +1,33 @@
+# Co NIE jedzie na serwer. Reguły rsync, nie git - dlatego osobny plik.
+
+# ── Sekrety i dane: żyją na serwerze, nigdy ich nie nadpisujemy ──
+.env
+.env.*
+data/
+
+# ── Python ───────────────────────────────────────────────────
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# ── Git ──────────────────────────────────────────────────────
+.git/
+.gitignore
+
+# ── IDE i śmieci systemowe ───────────────────────────────────
+.idea/
+.vscode/
+.DS_Store
+*.swp
+*~
+
+# ── Rzeczy deweloperskie, nieużywane na serwerze ─────────────
+scripts/
+tests/
+CLAUDE.md
+.ipynb_checkpoints/
+
+# ── Obraz GPU: serwer nie ma karty ───────────────────────────
+Dockerfile.gpu

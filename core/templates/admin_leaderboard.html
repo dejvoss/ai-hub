@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard — AI Hub{% endblock %}
+{% block content %}
+
+<div class="section-label">Leaderboard modeli</div>
+
+{% if not zadania %}
+<div class="panel">
+    <p>Nic jeszcze nie zmierzone.</p>
+    <p class="mono" style="margin-top:12px">HUB_PROFILE=local python scripts/leaderboard.py</p>
+    <span class="hint">
+        Pomiar trwa minuty i kosztuje, więc uruchamia się go świadomie - po instalacji
+        nowego modelu albo po zmianie promptu. Wyniki lądują w DATA_DIR/leaderboard/.
+    </span>
+</div>
+{% endif %}
+
+{% for z in zadania %}
+<div class="panel" style="margin-bottom:24px">
+    <div class="row">
+        <strong style="font-size:16px">{{ z.slug }}</strong>
+        <span class="badge type">{{ z.glowna }}</span>
+    </div>
+    <p class="hint" style="margin-top:8px">{{ z.nazwa }}</p>
+
+    {% for material, wyniki in z.materialy.items() %}
+    <div class="section-label" style="margin-top:20px">materiał: {{ material }}</div>
+    <table style="width:100%; border-collapse:collapse">
+        <tr>
+            <th style="text-align:left">model</th>
+            <th style="text-align:right">{{ z.glowna }}</th>
+            <th style="text-align:right">rozrzut</th>
+            <th style="text-align:right">przebiegi</th>
+            <th style="text-align:right">błędy</th>
+            <th style="text-align:right">czas</th>
+            <th style="text-align:right">kiedy</th>
+        </tr>
+        {% for w in wyniki %}
+        <tr>
+            <td class="mono">{{ w.model }}</td>
+            {# Model, który nie skończył ani jednego przebiegu, nie ma wyniku -
+               zero znaczyłoby "zmierzone i słabe", a to nieprawda. #}
+            <td style="text-align:right">
+                {% if w.przebiegi %}<strong>{{ w.mediana|round(1) }}</strong>{% else %}—{% endif %}
+            </td>
+            <td style="text-align:right" class="mono">{{ w.rozrzut or "—" }}</td>
+            <td style="text-align:right">{{ w.przebiegi }}</td>
+            <td style="text-align:right">
+                {% if w.bledy %}<span class="badge err">{{ w.bledy }}</span>{% else %}—{% endif %}
+            </td>
+            <td style="text-align:right" class="mono">{{ w.sekundy|round|int }}s</td>
+            <td style="text-align:right" class="mono">{{ w.kiedy }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endfor %}
+</div>
+{% endfor %}
+
+<div class="panel">
+    <span class="hint">
+        Liczba to <strong>mediana</strong> z przebiegów, nie pojedynczy wynik: ten sam model
+        na tym samym materiale potrafił dać 6, potem 3 i 3. Model z błędami nie oddał
+        poprawnej odpowiedzi ani razu - to nie to samo, co wynik zero.
+        Historia pomiarów zostaje w plikach; tabela pokazuje ostatni pomiar każdej pary
+        model/materiał, bo między pomiarami zmienia się prompt.
+    </span>
+</div>
+
+{% endblock %}

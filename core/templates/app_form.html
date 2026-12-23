@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}{{ spec.name }} — AI Hub{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div class="page-label">{{ spec.tag }}</div>
+    <h1 class="page-title">{{ spec.name }}</h1>
+    <p class="page-sub">{{ spec.description }}</p>
+</div>
+
+{% if source %}
+<div class="chain">
+    ← z apki <strong>{{ source.app_slug }}</strong> ·
+    <a href="/artifacts/{{ source.id }}">{{ source.title }}</a>
+    <span class="badge type">{{ source.type }}</span>
+</div>
+{% endif %}
+
+{% if error %}
+<div class="note err">{{ error }}</div>
+{% endif %}
+
+<div class="panel">
+    {# Formularz generuje się z MANIFEST-u apki. Nie piszesz tego HTML-a. #}
+    {# Apka sesyjna startuje ROZMOWĘ, nie zadanie: inna trasa, inny przycisk.
+       Formularz jest tu tym samym, czym `config` w `start(ctx, config)` -
+       fakty, o które nie ma sensu pytać w czacie. #}
+    <form hx-post="/apps/{{ spec.slug }}/{{ 'sesja' if spec.kind == 'session' else 'run' }}"
+          hx-target="#result"
+          hx-encoding="multipart/form-data"
+          hx-disabled-elt="find button">
+
+        {% if source %}<input type="hidden" name="parent_id" value="{{ source.id }}">{% endif %}
+
+        {% for f in pola %}
+        <label for="{{ f.name }}">
+            {{ f.label }}{% if not f.required and f.type != "checkbox" %} <span style="text-transform:none;letter-spacing:0">(opcjonalne)</span>{% endif %}
+        </label>
+
+        {% if f.type == "file" %}
+        <input type="file" id="{{ f.name }}" name="{{ f.name }}"
+               data-maks-mb="{{ max_upload_mb }}"
+               {% if f.accept %}accept="{{ f.accept }}"{% endif %}
+               {% if f.required %}required{% endif %}>
+        <span class="hint" data-rozmiar>maksymalnie {{ max_upload_mb }} MB</span>
+
+        {% if f.record %}
+        {# Nagranie trafia do TEGO SAMEGO pola co plik z dysku, więc serwer
+           o nagrywaniu nic nie wie i nie było trzeba ani jednej nowej trasy.
+           Szczegóły w core/static/nagrywanie.js. #}
+        <div class="panel" data-nagrywanie data-pole="{{ f.name }}"
+             style="margin-top:12px; padding:16px">
+            <div class="row">
+                <button type="button" class="btn ghost" data-zrodlo="mikrofon">
+                    ● Nagraj z mikrofonu
+                </button>
+                <button type="button" class="btn ghost" data-zrodlo="kamera">
+                    ● Nagraj z kamery
+                </button>
+                <button type="button" class="btn" data-stop hidden>■ Zatrzymaj</button>
+                <span class="hint" data-stan>
+                    albo wgraj gotowy plik wyżej
+                </span>
+            </div>
+            {# `controls` bez `autoplay`: odsłuchanie ma być decyzją, a nie
+               zaskoczeniem po zakończeniu nagrania. #}
+            <video data-podglad controls hidden
+                   style="margin-top:12px; max-width:100%; border-radius:8px"></video>
+        </div>
+        {% endif %}
+
+        {% elif f.type == "textarea" %}
+        {# Wartość z artefaktu bije domyślną: skoro coś przyszło z poprzedniej
+           apki, to jest bliższe temu, co user właśnie robi. #}
+        <textarea id="{{ f.name }}" name="{{ f.name }}" rows="{{ f.rows or 6 }}"
+                  {% if f.required %}required{% endif %}
+                  {% if f.placeholder %}placeholder="{{ f.placeholder }}"{% endif %}>{{ prefill.get(f.name) or f.default or "" }}</textarea>
+
+        {% elif f.type == "multiselect" %}
+        {# Wielokrotny wybór. `size` zamiast rozwijanej listy, bo przy zwijanej
+           nie widać, co jest zaznaczone, a to tutaj najważniejsza informacja. #}
+        <select id="{{ f.name }}" name="{{ f.name }}" multiple
+                size="{{ f.options|length if f.options|length < 7 else 7 }}">
+            {% for o in f.options %}
+            <option value="{{ o.value }}" {% if o.value in (f.default or []) %}selected{% endif %}>{{ o.label }}</option>
+            {% endfor %}
+        </select>
+        {% if f.hint %}<span class="hint">{{ f.hint }}</span>{% endif %}
+
+        {% elif f.type == "checkbox" %}
+        {# Niezaznaczone pole nie wysyła NICZEGO - i dobrze, bo apka pyta
+           `bool(inputs.get(...))`. Wartość domyślna ma być więc pusta
+           wszędzie tam, gdzie zaznaczenie coś kosztuje. #}
+        <input type="checkbox" id="{{ f.name }}" name="{{ f.name }}" value="tak"
+               {% if prefill.get(f.name) or f.default %}checked{% endif %}
+               style="width:auto; margin-right:8px">
+        {% if f.hint %}<span class="hint">{{ f.hint }}</span>{% endif %}
+
+        {% elif f.type == "select" %}
+        <select id="{{ f.name }}" name="{{ f.name }}">
+            {% for o in f.options %}
+            <option value="{{ o.value }}" {% if o.value == f.default %}selected{% endif %}>{{ o.label }}</option>
+            {% endfor %}
+        </select>
+
+        {% else %}
+        {# `default` działa tak samo jak przy `select`. Wcześniej pole tekstowe
+           je ignorowało, więc wartość domyślna istniała tylko w kodzie apki:
+           formularz pokazywał pustkę, a wynik i tak powstawał z „Zora, pies".
+           Wyglądało to jak niespójność między apkami. #}
+        <input type="text" id="{{ f.name }}" name="{{ f.name }}"
+               value="{{ prefill.get(f.name) or f.default or '' }}"
+               {% if f.required %}required{% endif %}
+               {% if f.placeholder %}placeholder="{{ f.placeholder }}"{% endif %}>
+        {% endif %}
+        {% endfor %}
+
+        {# Wybór modelu dokłada hub, nie apka - dzięki temu każda apka LLM-owa
+           dostaje go za darmo, a w profilu produkcyjnym znika wszędzie naraz. #}
+        {% if models %}
+        <label for="_model">Model</label>
+        <select id="_model" name="_model">
+          {% for m in models %}
+          <option value="{{ m.id }}" {% if m.id == default_model %}selected{% endif %}>
+            {{ m.label }}{% if m.price_in is not none %} — ${{ m.price_in }} / ${{ m.price_out }} za 1M tokenów{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+        {% endif %}
+
+        <div class="row" style="margin-top:24px">
+            <button type="submit" {% if error %}disabled{% endif %}>{{ "Zacznij rozmowę →" if spec.kind == "session" else "Uruchom →" }}</button>
+            {% if ent %}
+            <span class="hint">{{ ent.remaining }} z {{ ent.quota_total }} pozostało</span>
+            {% endif %}
+        </div>
+    </form>
+
+<script>
+// Rozmiar sprawdzamy w przeglądarce, bo inaczej dowiadujesz się o nim dopiero
+// po wysłaniu pliku - a wysyłka kilkuset megabajtów przez Tailscale to minuty.
+// Serwer i tak sprawdza to drugi raz: to jest wygoda, nie zabezpieczenie.
+(function () {
+    var form = document.querySelector("form[hx-post]");
+    if (!form) return;
+
+    function zaDuzy(input) {
+        var maks = parseInt(input.dataset.maksMb || "0", 10) * 1024 * 1024;
+        var plik = input.files && input.files[0];
+        return maks > 0 && plik && plik.size > maks ? plik : null;
+    }
+
+    function mb(bajty) { return (bajty / 1024 / 1024).toFixed(0); }
+
+    form.querySelectorAll('input[type="file"][data-maks-mb]').forEach(function (input) {
+        var podpis = input.parentNode.querySelector("[data-rozmiar]");
+        input.addEventListener("change", function () {
+            var plik = zaDuzy(input);
+            if (plik) {
+                podpis.textContent = "Ten plik ma " + mb(plik.size) + " MB, a limit to "
+                    + input.dataset.maksMb + " MB. Wybierz mniejszy albo potnij nagranie.";
+                podpis.style.color = "var(--err, #c0392b)";
+            } else {
+                podpis.textContent = "maksymalnie " + input.dataset.maksMb + " MB";
+                podpis.style.color = "";
+            }
+        });
+    });
+
+    // Ostatnia bramka: nie zaczynaj wysyłki, która i tak zostanie odrzucona.
+    form.addEventListener("htmx:beforeRequest", function (e) {
+        var winny = null;
+        form.querySelectorAll('input[type="file"][data-maks-mb]').forEach(function (input) {
+            if (!winny && zaDuzy(input)) winny = input;
+        });
+        if (winny) {
+            e.preventDefault();
+            winny.scrollIntoView({block: "center"});
+        }
+    });
+})();
+</script>
+</div>
+
+<div id="result"></div>
+
+{% endblock %}
+
+{% block skrypty %}
+{# Tylko dla apek, które deklarują nagrywanie - reszta stron nie ma powodu
+   pobierać tego skryptu. #}
+{% if pola | selectattr("record") | list %}
+<script src="/static/nagrywanie.js" defer></script>
+{% endif %}
+{% endblock %}

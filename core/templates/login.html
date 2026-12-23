@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logowanie — AI Hub</title>
+    <meta name="theme-color" content="#0a0a0a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<nav>
+    <div class="nav-inner">
+        <a href="/" class="logo">automation<span>/hub</span></a>
+        <div class="nav-meta"><span class="dot"></span>{{ profile }}</div>
+    </div>
+</nav>
+
+<main>
+    <div class="login-wrap">
+        <div class="page-head">
+            <div class="page-label">Dostęp</div>
+            <h1 class="page-title">Logowanie</h1>
+        </div>
+
+        <div class="panel">
+            <form method="post" action="/login">
+                {# dokąd wrócić po zalogowaniu; trasa i tak to waliduje #}
+                <input type="hidden" name="next" value="{{ powrot or '/' }}">
+                <label for="email">Adres e-mail</label>
+                <input type="email" id="email" name="email" required autofocus placeholder="ty@firma.pl">
+                <button type="submit" style="width:100%;justify-content:center">Wejdź →</button>
+            </form>
+        </div>
+
+        <p class="mono" style="margin-top:20px;line-height:1.7">
+            Logowanie deweloperskie — bez hasła, tylko do pracy lokalnej.
+            Na produkcji ustaw HUB_CF_TEAM_DOMAIN i HUB_CF_AUD, a hub zacznie
+            weryfikować podpisany token z Cloudflare Access.
+        </p>
+    </div>
+</main>
+
+<footer>
+    <div class="footer-inner">
+        <div class="footer-brand">AI<span>/Hub</span></div>
+        <div class="footer-meta">profil {{ profile }}</div>
+    </div>
+</footer>
+
+</body>
+</html>

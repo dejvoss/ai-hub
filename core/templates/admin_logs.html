@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Logi — AI Hub{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div class="page-label">admin</div>
+    <h1 class="page-title">Logi</h1>
+    <p class="page-sub">
+        Ostatnie zdarzenia z pamięci procesu — z tracebackami, których użytkownik
+        nie widzi. Znikają przy restarcie; trwały zapis ma <code>docker compose logs</code>.
+    </p>
+</div>
+
+<div class="panel">
+    {# Zwykły formularz GET, nie HTMX: filtr ma zostać w adresie, żeby dało się
+       go wkleić komuś albo wrócić do niego przyciskiem wstecz. #}
+    <form method="get" action="/admin/logs">
+        <div class="row">
+            <div>
+                <label for="poziom">Od poziomu</label>
+                <select id="poziom" name="poziom">
+                    {% for p in ["", "INFO", "WARNING", "ERROR"] %}
+                    <option value="{{ p }}" {% if p == poziom %}selected{% endif %}>
+                        {{ p or "wszystko" }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div style="flex:1">
+                <label for="szukaj">Szukaj w treści</label>
+                <input type="text" id="szukaj" name="szukaj" value="{{ szukaj }}"
+                       placeholder="np. 11434, tavily, researcher">
+            </div>
+        </div>
+        <div class="row" style="margin-top:16px">
+            <button type="submit">Pokaż →</button>
+            <a class="btn ghost" href="/admin/logs">Wyczyść filtr</a>
+            <span class="hint">{{ wpisy|length }} wpisów</span>
+        </div>
+    </form>
+</div>
+
+<div class="section-label">Zdarzenia — najnowsze na górze</div>
+
+{% if not wpisy %}
+<div class="panel">
+    <p class="mono">Nic tu nie ma. Albo hub dopiero wstał, albo filtr jest za wąski.</p>
+</div>
+{% else %}
+<div class="panel">
+    <table>
+        <thead>
+            <tr><th>Czas (UTC)</th><th>Poziom</th><th>Skąd</th><th>Co</th></tr>
+        </thead>
+        <tbody>
+            {% for w in wpisy %}
+            <tr>
+                <td class="mono" style="white-space:nowrap">{{ w.czas.strftime("%H:%M:%S") }}</td>
+                <td>
+                    {# Ostrzeżenia i błędy mają się rzucać w oczy — po to się tu wchodzi. #}
+                    <span class="badge {% if w.poziom in ('ERROR', 'CRITICAL') %}type{% endif %}">
+                        {{ w.poziom }}
+                    </span>
+                </td>
+                <td class="mono">{{ w.logger }}</td>
+                <td>
+                    {{ w.tresc }}
+                    {% if w.traceback %}
+                    {# Traceback domyślnie zwinięty: jeden potrafi mieć 40 linii
+                       i przykryłby całą resztę osi czasu. #}
+                    <details style="margin-top:6px">
+                        <summary class="mono">traceback</summary>
+                        <pre class="output">{{ w.traceback }}</pre>
+                    </details>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% endblock %}

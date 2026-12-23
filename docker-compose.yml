@@ -1,0 +1,173 @@
+# Trzy profile, jeden obraz aplikacji. Zwróć uwagę: liczba kontenerów NIE rośnie
+# wraz z liczbą apek — dziesiąta apka to nowy folder w apps/, nie usługa tutaj.
+#
+#   docker compose up                      # demo  (COMPOSE_PROFILES=demo w .env)
+#   docker compose --profile local up      # lokalnie, GPU + Ollama z hosta
+#   docker compose --profile cloud up -d   # VPS: hub + tunel Cloudflare
+#
+# Każda usługa ma profil, więc nigdy nie wstaną dwie naraz na tym samym porcie.
+# Flaga --profile ma pierwszeństwo nad COMPOSE_PROFILES z .env, więc polecenia
+# wyżej wykluczają się wzajemnie same z siebie.
+
+services:
+  # ─── DEMO — atrapy modeli, nic nie trzeba instalować ────────────────────
+  hub:
+    build: .
+    container_name: ai-hub
+    profiles: ["demo"]
+    ports:
+      # lewa = port na Twoim komputerze, prawa = port WEWNĄTRZ kontenera.
+      # Prawa musi się zgadzać z HUB_PORT poniżej, inaczej kontener wstanie,
+      # ale nic nie odpowie.
+      - "${HUB_BIND:-127.0.0.1}:${HUB_HOST_PORT:-8010}:8000"
+    # Wspólny .env plus plik profilu, jeśli istnieje. `required: false`
+    # sprawia, że brak pliku profilu nie blokuje startu - wtedy liczy się
+    # sam .env, dokładnie jak wcześniej.
+    env_file:
+      - path: .env             # musi istnieć: cp .env.example .env
+        required: true
+      - path: .env.demo
+        required: false
+    environment:
+      HUB_PROFILE: demo
+      HUB_DATA_DIR: /data
+      HUB_PORT: 8000
+    volumes:
+      - hub_data:/data
+      # Kod montowany, nie wbudowany: zmieniasz plik, restartujesz kontener,
+      # koniec. Wcześniej montowane były same `apps/`, więc zmiana w `core/`
+      # wymagała przebudowy obrazu - a że apka nadal się ładowała (bo `apps/`
+      # było świeże), wyglądało to na kaprys huba, nie na stary obraz.
+      # Profil `cloud` tego NIE ma i mieć nie może: tam kod ma pochodzić
+      # z obrazu, żeby na serwerze działało dokładnie to, co przeszło testy.
+      - ./apps:/app/apps
+      # scripts/ też z dysku: pomiar leaderboardu ma pisać do TEGO SAMEGO
+      # DATA_DIR, z którego czyta panel admina. Uruchamiany przez
+      # `docker exec`, więc mierzy dokładnie to środowisko, w którym
+      # apka liczy na produkcji.
+      - ./scripts:/app/scripts
+      - ./core:/app/core
+      - ./main.py:/app/main.py
+      - ./config.yaml:/app/config.yaml
+    restart: unless-stopped
+
+  # ─── LOCAL — Twój komputer: transkrypcja na GPU, Ollama z hosta ─────────
+  # Ollama NIE jest kontenerem. Uruchamiasz ją normalnie (`ollama serve`),
+  # a kontener sięga do niej przez host.docker.internal. Jeden proces Ollamy
+  # obsługuje huba, notebooki i cokolwiek jeszcze odpalisz — modeli nie trzeba
+  # pobierać drugi raz do wolumenu kontenera.
+  hub-local:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    container_name: ai-hub-local
+    profiles: ["local"]
+    ports:
+      - "${HUB_BIND:-127.0.0.1}:${HUB_HOST_PORT:-8010}:8000"
+    env_file:
+      - path: .env
+        required: true
+      - path: .env.local
+        required: false
+    environment:
+      HUB_PROFILE: local
+      HUB_DATA_DIR: /data
+      HUB_PORT: 8000
+      # WEWNĄTRZ kontenera "localhost" to sam kontener, nie Twój komputer —
+      # dlatego adres Ollamy jest tu inny niż w .env (którego używasz, gdy
+      # odpalasz huba bez Dockera przez ./start.sh).
+      OLLAMA_URL: http://host.docker.internal:11434
+      # Sens tego obrazu: Whisper na karcie zamiast na procesorze. Wpisane
+      # wprost, choć config.yaml ma `auto` - jeśli kontener nie widzi karty,
+      # ma się to wysypać głośno, a nie po cichu liczyć na procesorze.
+      HUB_WHISPER_DEVICE: cuda
+      HUB_WHISPER_COMPUTE: float16
+    extra_hosts:
+      # Linux nie ma host.docker.internal domyślnie — ta linia je dokłada.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - hub_data:/data
+      # jak wyżej: cały kod z dysku, żeby restart wystarczał zamiast przebudowy
+      - ./apps:/app/apps
+      # scripts/ też z dysku: pomiar leaderboardu ma pisać do TEGO SAMEGO
+      # DATA_DIR, z którego czyta panel admina. Uruchamiany przez
+      # `docker exec`, więc mierzy dokładnie to środowisko, w którym
+      # apka liczy na produkcji.
+      - ./scripts:/app/scripts
+      - ./core:/app/core
+      - ./main.py:/app/main.py
+      - ./config.yaml:/app/config.yaml
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # ─── CLOUD — VPS: obraz CPU + tunel Cloudflare ──────────────────────────
+  # Celowo BEZ `ports:`. Origin nie jest osiągalny z sieci w żaden sposób poza
+  # tunelem, więc weryfikacji Cloudflare Access nie da się obejść wejściem
+  # prosto na IP serwera.
+  hub-cloud:
+    build: .
+    container_name: ai-hub-cloud
+    profiles: ["cloud"]
+    env_file:
+      - path: .env
+        required: true
+      - path: .env.cloud       # na serwerze: profil, Access, token tunelu
+        required: false
+    environment:
+      HUB_PROFILE: cloud
+      HUB_DATA_DIR: /data
+      HUB_PORT: 8000
+    volumes:
+      - hub_data:/data
+      - ./config.yaml:/app/config.yaml
+    networks: [cloud]
+    restart: always
+
+  # Tunel wystawia huba na świat i przepuszcza ruch przez Cloudflare Access.
+  # W panelu Zero Trust jako adres origin wpisz http://hub-cloud:8000 — to nazwa
+  # usługi wyżej, rozwiązywana wewnątrz sieci `cloud`.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: ai-hub-tunnel
+    profiles: ["cloud"]
+    # Token podajemy zmienną TUNNEL_TOKEN z .env.cloud, a NIE przez ${...}
+    # w poleceniu. Podstawianie ${...} robi CLI compose'a, które czyta wyłącznie
+    # .env - token z .env.cloud był dla niego pusty, więc cloudflared dostawał
+    # gołe `--token`, wypisywał pomoc i kończył się z kodem 0 w pętli restartów.
+    # `env_file` działa inaczej: wstrzykuje zmienne DO kontenera, gdzie
+    # cloudflared czyta TUNNEL_TOKEN sam.
+    command: tunnel --no-autoupdate run
+    env_file:
+      - path: .env.cloud
+        required: false
+    depends_on:
+      hub-cloud:
+        # Tunel czeka, aż /healthz odpowie. Bez tego Cloudflare przez chwilę
+        # po każdym restarcie pokazuje błąd 502 zamiast strony.
+        condition: service_healthy
+    networks: [cloud]
+    restart: always
+
+networks:
+  cloud:
+
+volumes:
+  hub_data:
+
+# Gdy demo urośnie i SQLite przestanie wystarczać, dokładasz poniższe
+# i zmieniasz HUB_DATABASE_URL. Apki nie zauważą różnicy.
+#
+#  postgres:
+#    image: postgres:16-alpine
+#    environment:
+#      POSTGRES_PASSWORD: hub
+#      POSTGRES_USER: hub
+#      POSTGRES_DB: hub
+#    volumes:
+#      - pgdata:/var/lib/postgresql/data

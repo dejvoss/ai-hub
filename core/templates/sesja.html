@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ spec.name if spec else "Rozmowa" }} — AI Hub{% endblock %}
+{% block content %}
+
+<div class="row" style="margin-bottom:8px">
+    <span style="font-size:22px">{{ spec.icon if spec else "💬" }}</span>
+    <strong style="font-size:18px">{{ spec.name if spec else sesja.app_slug }}</strong>
+    <span class="badge type">sesja</span>
+    <a class="btn ghost" style="margin-left:auto" href="/apps/{{ sesja.app_slug }}">Nowa rozmowa</a>
+</div>
+<p class="hint" style="margin-bottom:20px">{{ spec.description if spec else "" }}</p>
+
+{% include "partials/rozmowa.html" %}
+
+{% endblock %}

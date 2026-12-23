@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}AI Hub — narzędzia AI{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div class="page-label">AI Hub</div>
+    <h1 class="page-title">Narzędzia</h1>
+    <p class="page-sub">
+        Zobacz, co tu jest. Uruchomienie wymaga konta — kliknij narzędzie,
+        żeby się zalogować.
+    </p>
+</div>
+
+{# Niezalogowany widzi WSZYSTKIE narzędzia, bo to jest witryna, nie pulpit.
+   Pulpit pokazuje tylko te, do których masz uprawnienie - tam ukrywanie
+   ma sens, tutaj byłoby ukrywaniem oferty przed klientem.
+
+   Czego tu NIE MA i mieć nie może: linków z `config.yaml`. One domyślnie
+   są `visible: admin`, bo to prywatna infrastruktura instancji, a nie
+   część oferty. #}
+<div class="services-grid">
+    {% for spec in specs %}
+    <a href="/apps/{{ spec.slug }}" class="service-card">
+        <div class="service-head">
+            <span class="service-icon" aria-hidden="true">{{ spec.icon }}</span>
+            <span class="service-tag">{{ spec.tag }}</span>
+        </div>
+        <h3>{{ spec.name }}</h3>
+        <p>{{ spec.description }}</p>
+        <div class="service-arrow">
+            {{ "Zacznij rozmowę" if spec.kind == "session" else "Uruchom" }}
+            <span aria-hidden="true">→</span>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+
+<div class="panel" style="margin-top:28px">
+    <div class="row">
+        <strong>Chcesz spróbować?</strong>
+        <a class="btn" style="margin-left:auto" href="{{ logowanie }}">Zaloguj się →</a>
+    </div>
+    <span class="hint">
+        Po pierwszym zalogowaniu dostajesz pulę uruchomień na próbę. Wyniki
+        zostają w Twojej historii i da się je przekazywać między narzędziami.
+    </span>
+</div>
+
+{% endblock %}

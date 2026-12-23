@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ art.title }} — AI Hub{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div class="page-label">{{ art.app_slug }}</div>
+    <h1 class="page-title">{{ art.title or "(bez tytułu)" }}</h1>
+    <p class="page-sub">
+        <span class="badge type">{{ art.type }}</span>
+        <span class="mono" style="margin-left:8px">{{ art.created_at.strftime("%d.%m.%Y %H:%M") }}</span>
+    </p>
+</div>
+
+{% if parent %}
+<div class="chain">
+    ← powstało z: <a href="/artifacts/{{ parent.id }}">{{ parent.title }}</a>
+    <span class="badge type">{{ parent.type }}</span>
+</div>
+{% endif %}
+
+<div class="panel">
+    {% if art.content %}
+    {% include "partials/tresc.html" %}
+    {% elif art.path %}
+    {# Ścieżka na serwerze nic użytkownikowi nie mówi i nie da się jej otworzyć. #}
+    <p class="mono">Wynik jest plikiem.</p>
+    {% else %}
+    <p class="mono">Brak treści.</p>
+    {% endif %}
+
+    {# Przycisk pobrania osobno, nie w gałęzi `elif`: artefakt bywa i treścią,
+       i plikiem naraz (napisy, raport badawczy). Wcześniej sama obecność
+       treści gasiła przycisk, więc plik dało się wziąć wyłącznie z ekranu
+       tuż po uruchomieniu - z historii już nie. #}
+    {% if art.path %}
+    <a class="btn" href="/artifacts/{{ art.id }}/download">Pobierz plik</a>
+    {% endif %}
+</div>
+
+{% if targets %}
+<div class="section-label">Przekaż dalej</div>
+<div class="panel">
+    <div class="row">
+        {% for t in targets %}
+        <a class="btn" href="/apps/{{ t.slug }}?from_artifact={{ art.id }}">{{ t.name }} →</a>
+        {% endfor %}
+    </div>
+    <p class="mono" style="margin-top:14px">
+        Hub sam wie, które apki przyjmują typ „{{ art.type }}" — wynika to z pola
+        accepts w ich manifestach.
+    </p>
+</div>
+{% endif %}
+
+{% if art.meta %}
+<div class="section-label">Szczegóły</div>
+<div class="panel">
+    <table>
+        {% for k, v in art.meta.items() %}
+        {% if v is string and "\n" in v %}
+        {# Wielolinijkowe wartości to zwykle prompt albo instrukcja — w komórce
+           tabeli zlewają się w jedną linię i stają się nieczytelne. Zwinięte,
+           bo bywają długie, a nie po to się tu wchodzi za każdym razem. #}
+        <tr><td class="mono" style="width:180px">{{ k }}</td><td>
+            <details><summary class="mono">pokaż ({{ v.splitlines()|length }} linii)</summary>
+                <pre class="output">{{ v }}</pre>
+            </details>
+        </td></tr>
+        {% else %}
+        <tr><td class="mono" style="width:180px">{{ k }}</td><td>{{ v }}</td></tr>
+        {% endif %}
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+
+{% endblock %}

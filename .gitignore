@@ -1,0 +1,32 @@
+# Dane i baza - tworzone przy starcie, nie należą do repo
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Sekrety
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/
+
+# System
+.DS_Store
+
+# Dane serwera wdrożeniowego — repo jest publiczne
+scripts/deploy.env
+
+# Notatniki z kursu: materiał źródłowy apek, nie kod huba. Kilka megabajtów
+# obrazków i cudze treści — repo jest publiczne, więc trzymamy je poza nim.
+nb/
